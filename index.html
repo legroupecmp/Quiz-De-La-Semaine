@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>Checklist avant de prendre un trade</title>
+<title>Reconnaître les indicateurs</title>
 <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;1,400&family=Inter:wght@400;500;600&display=swap" rel="stylesheet"/>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -77,6 +77,11 @@ hr{border:none;border-top:1px solid #ddd6ca;margin-bottom:2rem}
 .btn-restart{width:100%;padding:14px;background:transparent;color:#1a1a2e;font-size:14px;font-weight:600;letter-spacing:0.04em;border:1.5px solid #1a1a2e;border-radius:4px;cursor:pointer;margin-top:.8rem;transition:all .15s}
 .btn-restart:hover{background:#1a1a2e;color:#F5F0E8}
 
+.hint-btn{background:#fff;border:1px solid #ddd6ca;border-radius:99px;padding:6px 14px;font-size:12px;font-weight:600;color:#8B1A1A;cursor:pointer;margin:-.5rem 0 1rem;font-family:inherit}
+.hint-btn:hover{background:#f5e6e6}
+.hint-btn:disabled{opacity:.4;cursor:default}
+.hint{background:#f5e6e6;border:1px solid #e8c8c8;color:#5a1010;border-radius:4px;padding:10px 14px;font-size:13px;line-height:1.55;margin:-.3rem 0 1rem}
+.chart-wrap{margin:-.4rem 0 1.3rem;border:1px solid #ddd6ca;border-radius:4px;overflow:hidden}
 @media(max-width:500px){h1{font-size:30px}.q-text{font-size:18px}}
 </style>
 </head>
@@ -86,13 +91,13 @@ hr{border:none;border-top:1px solid #ddd6ca;margin-bottom:2rem}
 
 <div class="container">
   <div class="badge">The Trading Floor</div>
-  <h1>Checklist avant de prendre un trade</h1>
-  <p class="subtitle">Stratégie Homerun — Quiz de maîtrise</p>
+  <h1>Reconnaître les indicateurs</h1>
+  <p class="subtitle">Quel indicateur est affiché sur le graphique ?</p>
   <hr/>
 
   <div class="disclaimer">
     <span style="font-size:16px;flex-shrink:0;margin-top:1px">📋</span>
-    <p><strong style="color:rgba(26,26,46,0.75)">À but éducatif uniquement.</strong> Ce quiz est conçu pour soutenir votre cheminement éducatif dans le cadre de la formation The Trading Floor, en vous entraînant à appliquer une checklist avant un trade. Il ne constitue pas un conseil en investissement, ni une recommandation financière. Toute décision de trading reste sous votre entière responsabilité.</p>
+    <p><strong style="color:rgba(26,26,46,0.75)">À but éducatif uniquement.</strong> Ce quiz est conçu pour soutenir votre cheminement éducatif dans le cadre de la formation The Trading Floor, en vous entraînant à reconnaître les indicateurs techniques sur un graphique. Il ne constitue pas un conseil en investissement, ni une recommandation financière. Toute décision de trading reste sous votre entière responsabilité.</p>
   </div>
 
   <div id="quiz-section">
@@ -108,116 +113,332 @@ hr{border:none;border-top:1px solid #ddd6ca;margin-bottom:2rem}
 </div>
 
 <script>
+// ---------- Génération de graphiques avec indicateurs (SVG) ----------
+function rng(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function gauss(r){let u=0,v;while(!u)u=r();v=r();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}
+function genData(s){
+  const r=rng(s.seed),N=s.n+(s.warm||0);let p=s.p0||50,out=[];
+  for(let i=0;i<N;i++){
+    const d=s.regimes?s.regimes[Math.min(s.regimes.length-1,Math.floor(i/N*s.regimes.length))]:s.drift;
+    const ret=d+s.vol*gauss(r),o=p,c=p*(1+ret);
+    const h=Math.max(o,c)*(1+Math.abs(gauss(r))*s.vol*0.45),l=Math.min(o,c)*(1-Math.abs(gauss(r))*s.vol*0.45);
+    let vm=1;if(s.intraday){const x=i/(N-1);vm=1+2.2*Math.exp(-x*12)+1.4*Math.exp(-(1-x)*10)}
+    const v=Math.round(100000*vm*(0.55+r()*0.9)*(1+Math.abs(ret)/s.vol*0.6));
+    out.push({o,h,l,c,v});p=c;
+  }
+  return out;
+}
+const sma=(a,n)=>a.map((_,i)=>i<n-1?null:a.slice(i-n+1,i+1).reduce((x,y)=>x+y,0)/n);
+function ema(a,n){const k=2/(n+1),o=a.map(()=>null);let st=a.findIndex(x=>x!=null);if(st<0)return o;
+  if(a.length<st+n)return o;let e=a.slice(st,st+n).reduce((x,y)=>x+y,0)/n;o[st+n-1]=e;
+  for(let i=st+n;i<a.length;i++){e=a[i]*k+e*(1-k);o[i]=e}return o}
+function boll(a,n,m){const mid=sma(a,n);return mid.map((mu,i)=>{if(mu==null)return null;
+  const w=a.slice(i-n+1,i+1),sd=Math.sqrt(w.reduce((x,y)=>x+(y-mu)*(y-mu),0)/n);return[mu-m*sd,mu,mu+m*sd]})}
+function rsi(a,n){const o=a.map(()=>null);if(a.length<=n)return o;let g=0,l=0;
+  for(let i=1;i<=n;i++){const d=a[i]-a[i-1];if(d>0)g+=d;else l-=d}g/=n;l/=n;
+  o[n]=100-100/(1+g/(l||1e-9));
+  for(let i=n+1;i<a.length;i++){const d=a[i]-a[i-1];g=(g*(n-1)+Math.max(d,0))/n;l=(l*(n-1)+Math.max(-d,0))/n;o[i]=100-100/(1+g/(l||1e-9))}return o}
+function macd(a){const e12=ema(a,12),e26=ema(a,26),m=a.map((_,i)=>e26[i]==null?null:e12[i]-e26[i]);
+  const sg=ema(m,9),h=m.map((x,i)=>sg[i]==null?null:x-sg[i]);return{m,sg,h}}
+function vwap(d){let pv=0,v=0;return d.map(x=>{const tp=(x.h+x.l+x.c)/3;pv+=tp*x.v;v+=x.v;return pv/v})}
+
+function chartSVG(s){
+  const all=genData(s),warm=s.warm||0,n=s.n,W=640,padL=8,padR=52,pT=26;
+  const cl=all.map(d=>d.c),vis=all.slice(warm),main=s.main||[];
+  const lines=[];
+  if(main.includes('sma20'))lines.push({v:sma(cl,20),c:'#f0a500',w:2.8});
+  if(main.includes('ema9'))lines.push({v:ema(cl,9),c:'#f0a500',w:2.4});
+  if(main.includes('ema20'))lines.push({v:ema(cl,20),c:s.ema20c||'#4fc3f7',w:2.4});
+  let bb=null;if(main.includes('boll'))bb=boll(cl,20,2).slice(warm);
+  if(main.includes('vwap'))lines.push({v:vwap(vis),c:'#4fc3f7',w:3.2,nowarm:true});
+  const ls=lines.map(L=>({...L,v:L.nowarm?L.v:L.v.slice(warm)}));
+  let mn=Math.min(...vis.map(d=>d.l)),mx=Math.max(...vis.map(d=>d.h));
+  ls.forEach(L=>L.v.forEach(x=>{if(x!=null){mn=Math.min(mn,x);mx=Math.max(mx,x)}}));
+  if(bb)bb.forEach(b=>{if(b){mn=Math.min(mn,b[0]);mx=Math.max(mx,b[2])}});
+  const pad=(mx-mn)*0.06;mn-=pad;mx+=pad;
+  const mainH=s.sub?210:300,subH=88,gap=16,xl=s.intraday?18:6;
+  const H=pT+mainH+(s.sub?gap+subH:0)+xl+6;
+  const cw=(W-padL-padR)/n,x=i=>padL+(i+0.5)*cw,y=p=>pT+(1-(p-mn)/(mx-mn))*mainH;
+  let g='';
+  for(let k=0;k<=4;k++){const p=mn+(mx-mn)*k/4;g+=`<line x1="${padL}" x2="${W-padR}" y1="${y(p)}" y2="${y(p)}" stroke="#1f2630"/><text x="${W-padR+5}" y="${y(p)+3}" font-size="9" fill="#6e7681" font-family="Inter,sans-serif">${p.toFixed(2)}</text>`}
+  if(bb){const up=bb.map((b,i)=>b?`${x(i)},${y(b[2])}`:null).filter(Boolean),lo=bb.map((b,i)=>b?`${x(i)},${y(b[0])}`:null).filter(Boolean).reverse(),md=bb.map((b,i)=>b?`${x(i)},${y(b[1])}`:null).filter(Boolean);
+    g+=`<polygon points="${up.concat(lo).join(' ')}" fill="#b388ff" fill-opacity="0.10"/><polyline points="${up.join(' ')}" fill="none" stroke="#b388ff" stroke-width="1.4"/><polyline points="${lo.join(' ')}" fill="none" stroke="#b388ff" stroke-width="1.4"/><polyline points="${md.join(' ')}" fill="none" stroke="#f0a500" stroke-width="1.3" stroke-dasharray="4,3"/>`}
+  vis.forEach((d,i)=>{const col=d.c>=d.o?'#26a641':'#f85149',bt=y(Math.max(d.o,d.c)),bh=Math.max(1,Math.abs(y(d.o)-y(d.c)));
+    g+=`<line x1="${x(i)}" x2="${x(i)}" y1="${y(d.h)}" y2="${y(d.l)}" stroke="${col}"/><rect x="${x(i)-cw*0.32}" y="${bt}" width="${cw*0.64}" height="${bh}" fill="${col}"/>`});
+  ls.forEach(L=>{const pts=L.v.map((v,i)=>v==null?null:`${x(i)},${y(v)}`).filter(Boolean);g+=`<polyline points="${pts.join(' ')}" fill="none" stroke="${L.c}" stroke-width="${L.w}" stroke-linejoin="round"/>`});
+  if(s.sub){
+    const top=pT+mainH+gap;let sy,mnS,mxS;
+    g+=`<rect x="${padL}" y="${top}" width="${W-padL-padR}" height="${subH}" fill="none" stroke="#1f2630"/>`;
+    if(s.sub==='rsi'){const R=rsi(cl,14).slice(warm);sy=v=>top+(1-v/100)*subH;
+      g+=`<rect x="${padL}" y="${sy(70)}" width="${W-padL-padR}" height="${sy(30)-sy(70)}" fill="#b388ff" fill-opacity="0.07"/>`;
+      [30,50,70].forEach(v=>g+=`<line x1="${padL}" x2="${W-padR}" y1="${sy(v)}" y2="${sy(v)}" stroke="#6e7681" stroke-dasharray="3,3" stroke-width="0.8"/><text x="${W-padR+5}" y="${sy(v)+3}" font-size="9" fill="#6e7681" font-family="Inter,sans-serif">${v}</text>`);
+      g+=`<polyline points="${R.map((v,i)=>v==null?null:`${x(i)},${sy(v)}`).filter(Boolean).join(' ')}" fill="none" stroke="#b388ff" stroke-width="1.6"/>`}
+    if(s.sub==='macd'){const M=macd(cl),m=M.m.slice(warm),sg=M.sg.slice(warm),h=M.h.slice(warm);
+      const all2=[...m,...sg,...h].filter(v=>v!=null);const a=Math.max(...all2.map(Math.abs))*1.1;sy=v=>top+(1-(v+a)/(2*a))*subH;
+      g+=`<line x1="${padL}" x2="${W-padR}" y1="${sy(0)}" y2="${sy(0)}" stroke="#6e7681" stroke-dasharray="3,3" stroke-width="0.8"/><text x="${W-padR+5}" y="${sy(0)+3}" font-size="9" fill="#6e7681" font-family="Inter,sans-serif">0</text>`;
+      h.forEach((v,i)=>{if(v==null)return;g+=`<rect x="${x(i)-cw*0.32}" y="${Math.min(sy(0),sy(v))}" width="${cw*0.64}" height="${Math.max(0.5,Math.abs(sy(v)-sy(0)))}" fill="${v>=0?'#26a641':'#f85149'}" fill-opacity="0.65"/>`});
+      g+=`<polyline points="${m.map((v,i)=>v==null?null:`${x(i)},${sy(v)}`).filter(Boolean).join(' ')}" fill="none" stroke="#4fc3f7" stroke-width="1.5"/><polyline points="${sg.map((v,i)=>v==null?null:`${x(i)},${sy(v)}`).filter(Boolean).join(' ')}" fill="none" stroke="#f0a500" stroke-width="1.5"/>`}
+    if(s.sub==='volume'){const vm=Math.max(...vis.map(d=>d.v))*1.08;sy=v=>top+(1-v/vm)*subH;
+      vis.forEach((d,i)=>g+=`<rect x="${x(i)-cw*0.34}" y="${sy(d.v)}" width="${cw*0.68}" height="${top+subH-sy(d.v)}" fill="${d.c>=d.o?'#26a641':'#f85149'}" fill-opacity="0.75"/>`);
+      g+=`<text x="${W-padR+5}" y="${top+9}" font-size="9" fill="#6e7681" font-family="Inter,sans-serif">${(vm/1000).toFixed(0)}K</text>`}
+  }
+  if(s.intraday){const by=pT+mainH+(s.sub?gap+subH:0)+12;
+    for(let i=0;i<n;i+=13){const t=570+5*i;g+=`<text x="${x(i)}" y="${by}" font-size="9" fill="#6e7681" text-anchor="middle" font-family="Inter,sans-serif">${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}</text>`}}
+  g+=`<text x="${padL+2}" y="15" font-size="10" fill="#8b949e" font-family="Inter,sans-serif">${s.tf}</text>`;
+  return `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" style="display:block;width:100%;background:#0d1117;border-radius:3px">${g}</svg>`;
+}
+
 const questions = [
  {
-  "q": "Dans quel ordre applique-t-on la checklist avant de prendre un trade Homerun ?",
+  "q": "Quel indicateur est tracé en orange, par-dessus les bougies ?",
   "opts": [
-   "Breakout → tendance → fondamentaux → macro",
-   "Flag → breakout → fondamentaux → tendance",
-   "Contexte macro et fondamentaux de la compagnie → tendance haussière → flag → breakout",
-   "On regarde seulement le graphique, les fondamentaux viennent après l'entrée"
+   "Les bandes de Bollinger",
+   "Le RSI",
+   "Une moyenne mobile (MM 20)",
+   "Le volume"
   ],
   "ans": 2,
-  "exp": "La checklist va du <em>général au précis</em> :<br><ul><li><strong>1. Macro + fondamentaux</strong> → la compagnie et le contexte sont-ils favorables (ou au moins pas nuisibles) ?</li><li><strong>2. Tendance haussière</strong> claire d'au moins 6 mois</li><li><strong>3. Flag</strong> : retracement de moins de 50 % de la dernière impulsion</li><li><strong>4. Breakout</strong> : seulement là, on entre</li></ul>Le graphique ne vient qu'après avoir validé que la compagnie mérite d'être tradée."
+  "exp": "C'est une <strong>moyenne mobile (MM)</strong> : la moyenne des N derniers cours de clôture (ici 20 jours).<br><ul><li>Elle <em>suit</em> le prix avec un retard : plus la période est longue, plus elle est lisse et lente</li><li>Prix au-dessus = tendance plutôt haussière ; en dessous = plutôt baissière</li><li>Souvent utilisée comme support ou résistance dynamique</li></ul>Sur un graphique journalier, il ne peut pas s'agir d'un VWAP : le VWAP est un indicateur intraday, recalculé chaque jour.",
+  "ch": {
+   "seed": 11,
+   "n": 70,
+   "warm": 30,
+   "drift": 0.0014,
+   "vol": 0.012,
+   "tf": "Journalier",
+   "main": [
+    "sma20"
+   ]
+  },
+  "hint": "Cet indicateur calcule la moyenne des cours de clôture sur les N dernières périodes. Il lisse le bruit et suit la tendance avec un léger retard."
  },
  {
-  "q": "Quelle est la durée minimale de tendance haussière claire exigée avant de chercher un flag ?",
+  "q": "Quel indicateur forme ce canal violet autour du prix, qui s'élargit et se resserre ?",
   "opts": [
-   "6 mois minimum",
-   "2 semaines",
-   "1 mois",
-   "Aucune durée minimale, seulement un bon momentum sur 3 jours"
+   "Les bandes de Bollinger",
+   "Deux moyennes mobiles (9 et 20)",
+   "Un canal de support et résistance tracé à la main",
+   "Le MACD"
   ],
   "ans": 0,
-  "exp": "La tendance doit être <strong>claire sur 6 mois minimum</strong>.<br><ul><li>Une tendance de quelques jours ou semaines peut n'être qu'un rebond</li><li>Six mois de tendance confirment que les acheteurs contrôlent le titre de façon durable</li></ul>Sans cette durée, un retracement n'est pas un flag fiable."
+  "exp": "Ce sont les <strong>bandes de Bollinger</strong> : une MM 20 au centre (pointillés) et deux bandes à ±2 écarts-types.<br><ul><li><strong>Bandes qui s'élargissent</strong> → la volatilité augmente</li><li><strong>Bandes qui se resserrent</strong> → la volatilité baisse (compression, souvent avant un mouvement)</li><li>Le prix passe la majorité de son temps à l'intérieur des bandes</li></ul>Le signe qui ne trompe pas : le canal change de largeur, ce qu'un canal tracé à la main ne fait pas.",
+  "ch": {
+   "seed": 5,
+   "n": 70,
+   "warm": 30,
+   "drift": 0.0008,
+   "vol": 0.016,
+   "tf": "Journalier",
+   "main": [
+    "boll"
+   ]
+  },
+  "hint": "Cet indicateur dessine une enveloppe autour du prix, à deux écarts-types d'une moyenne. L'enveloppe s'élargit quand le marché devient volatil et se resserre quand il se calme."
  },
  {
-  "q": "Qu'est-ce qui permet de dire que la tendance est « claire » sur le graphique journalier ?",
+  "q": "Quel indicateur est affiché dans le panneau du bas, entre 0 et 100, avec des repères à 30 et 70 ?",
   "opts": [
-   "Une suite de Lower Highs et de Lower Lows",
-   "Des sommets et des creux au même niveau pendant des mois",
-   "Une seule grosse bougie haussière récente",
-   "Une suite de Higher Highs (HH) et de Higher Lows (HL)"
+   "Le MACD",
+   "Le volume",
+   "Les bandes de Bollinger",
+   "Le RSI (Relative Strength Index)"
   ],
   "ans": 3,
-  "exp": "Une tendance haussière claire se reconnaît par :<br><ul><li><strong>HH</strong> : chaque sommet dépasse le précédent</li><li><strong>HL</strong> : chaque creux reste plus haut que le précédent</li></ul>Des sommets et creux au même niveau = marché latéral. Des LH/LL = tendance baissière."
+  "exp": "C'est le <strong>RSI</strong> (14 périodes), un oscillateur borné entre 0 et 100.<br><ul><li><strong>Au-dessus de 70</strong> → zone de surachat (le titre a monté vite)</li><li><strong>Sous 30</strong> → zone de survente (il a baissé vite)</li><li>Il mesure la <em>vitesse</em> du mouvement, pas son prix</li></ul>Reconnaissance : une seule ligne, une échelle de 0 à 100 et les repères 30 / 70. Le MACD, lui, oscille autour de zéro.",
+  "ch": {
+   "seed": 3,
+   "n": 70,
+   "warm": 40,
+   "regimes": [
+    0.006,
+    -0.005,
+    0.006,
+    -0.004
+   ],
+   "vol": 0.012,
+   "tf": "Journalier",
+   "main": [],
+   "sub": "rsi"
+  },
+  "hint": "Cet indicateur mesure la vitesse et l'ampleur des mouvements récents sur une échelle fixe de 0 à 100. Au-dessus de 70, le titre est jugé en surachat ; sous 30, en survente."
  },
  {
-  "q": "Jusqu'où le retracement (flag) peut-il aller pour rester valide ?",
+  "q": "Quel indicateur occupe le panneau du bas, avec deux lignes qui se croisent et un histogramme autour de la ligne zéro ?",
   "opts": [
-   "Jusqu'à 80 % de la dernière impulsion",
-   "Moins de 50 % de la dernière impulsion",
-   "Jusqu'au point de départ de l'impulsion, 100 %",
-   "Il n'y a aucune limite tant que la tendance de fond est haussière"
+   "Le RSI",
+   "Le MACD",
+   "Le volume",
+   "Le VWAP"
   ],
   "ans": 1,
-  "exp": "Le flag doit rester un <strong>retracement léger : moins de 50 % de la dernière impulsion</strong>.<br><ul><li>Un petit repli = les acheteurs reprennent leur souffle</li><li>Un repli profond = les vendeurs prennent le contrôle, la tendance est remise en question</li></ul>Plus le retracement est faible, plus la tendance est forte."
+  "exp": "C'est le <strong>MACD</strong> :<br><ul><li><strong>Ligne MACD</strong> (bleue) = EMA 12 − EMA 26</li><li><strong>Ligne de signal</strong> (orange) = EMA 9 du MACD</li><li><strong>Histogramme</strong> = écart entre les deux lignes</li></ul>Les croisements des deux lignes et le passage au-dessus ou en dessous de zéro renseignent sur le momentum. Contrairement au RSI, il n'a pas d'échelle fixe de 0 à 100.",
+  "ch": {
+   "seed": 8,
+   "n": 70,
+   "warm": 50,
+   "regimes": [
+    -0.002,
+    0.003,
+    0.002,
+    -0.003
+   ],
+   "vol": 0.011,
+   "tf": "Journalier",
+   "main": [],
+   "sub": "macd"
+  },
+  "hint": "Cet indicateur compare deux moyennes de vitesses différentes (12 et 26 périodes) et trace une ligne de signal par-dessus. Son histogramme montre l'écart entre les deux lignes, de part et d'autre de zéro."
  },
  {
-  "q": "Une impulsion haussière a fait passer le titre de 100 $ à 140 $. Le titre retrace ensuite jusqu'à 112 $. Que fait-on ?",
+  "q": "Que représentent les barres vertes et rouges dans le panneau du bas ?",
   "opts": [
-   "Le flag est valide, on entre dès que le titre rebondit un peu",
-   "Le flag est valide car le titre reste au-dessus de 100 $",
-   "Le retracement dépasse 50 % de l'impulsion (28 $ sur 40 $ = 70 %) : le flag n'est pas valide, on passe",
-   "On achète en plus, car plus le titre est bas, meilleur est le prix"
+   "Le MACD (son histogramme)",
+   "Le RSI de chaque bougie",
+   "Le volume : le nombre d'actions échangées à chaque bougie",
+   "La volatilité de chaque bougie"
   ],
   "ans": 2,
-  "exp": "Calcul : impulsion = 140 − 100 = 40 $. Retracement = 140 − 112 = 28 $, soit <strong>70 %</strong>.<br><ul><li>70 % est supérieur au maximum de 50 %</li><li>Rester au-dessus du point de départ ne suffit pas</li><li>Un repli aussi profond affaiblit la thèse haussière</li></ul>Le critère n'est pas rempli : on ne prend pas ce trade."
+  "exp": "Ce sont des barres de <strong>volume</strong> : le nombre d'actions échangées pendant chaque bougie.<br><ul><li>Elles sont colorées comme la bougie (verte si elle monte, rouge si elle baisse)</li><li>Un mouvement sur fort volume est plus fiable qu'un mouvement sur faible volume</li><li>Elles partent toujours du bas du panneau et ne passent jamais en dessous de zéro, contrairement à l'histogramme du MACD</li></ul>",
+  "ch": {
+   "seed": 33,
+   "n": 70,
+   "warm": 10,
+   "drift": 0.001,
+   "vol": 0.013,
+   "tf": "Journalier",
+   "main": [],
+   "sub": "volume"
+  },
+  "hint": "Cet indicateur compte combien d'actions ont changé de mains pendant chaque bougie. Plus la barre est haute, plus l'activité est forte."
  },
  {
-  "q": "Quel est le bon moment pour entrer en position dans une stratégie flag breakout ?",
+  "q": "Sur ce graphique de 5 minutes, quelle est la ligne bleue épaisse qui part de l'ouverture (9 h 30) ?",
   "opts": [
-   "Au breakout de la résistance du flag, une fois le signal confirmé",
-   "Au beau milieu du flag, pour avoir un meilleur prix",
-   "Au sommet de l'impulsion, avant même le retracement",
-   "Dès que le titre passe les filtres fondamentaux, sans regarder le graphique"
+   "Le VWAP",
+   "Une moyenne mobile de 200 jours",
+   "La bande centrale de Bollinger",
+   "Une ligne de tendance"
   ],
   "ans": 0,
-  "exp": "L'entrée se fait <strong>au breakout de la résistance du flag</strong>.<br><ul><li>Entrer dans le flag = parier sans confirmation que le repli est terminé</li><li>Entrer au sommet de l'impulsion = acheter avant d'avoir vu si le retracement reste léger</li><li>Passer les filtres fondamentaux seuls ne donne aucun point d'entrée</li></ul>Le breakout confirme que la tendance reprend."
+  "exp": "C'est le <strong>VWAP</strong> (Volume Weighted Average Price) : le prix moyen de la journée, pondéré par le volume échangé.<br><ul><li>Il est <strong>recalculé chaque jour</strong> : il part de l'ouverture (9 h 30) et ne s'affiche qu'en intraday</li><li>Prix au-dessus du VWAP → les acheteurs dominent la séance ; en dessous → les vendeurs</li><li>C'est un repère très suivi par les traders intraday et les institutions</li></ul>Une MM de 200 jours n'aurait pas de point de départ à l'ouverture.",
+  "ch": {
+   "seed": 4,
+   "n": 78,
+   "intraday": true,
+   "drift": 0.0003,
+   "vol": 0.0035,
+   "tf": "5 minutes",
+   "main": [
+    "vwap"
+   ]
+  },
+  "hint": "Cet indicateur calcule le prix moyen de la séance, pondéré par la quantité échangée à chaque prix. Il repart de zéro à l'ouverture chaque matin et ne s'utilise qu'en intraday."
  },
  {
-  "q": "Quelle compagnie passe le mieux le volet fondamental de la checklist ?",
+  "q": "Quels indicateurs sont tracés sur le prix (une ligne rapide orange et une ligne lente bleue) ?",
   "opts": [
-   "ROE de 40 % mais Sales Q/Q négatif et Short Float de 25 %",
-   "Marge nette négative, mais le titre monte beaucoup",
-   "P/E de 80 et D/E de 3 : « ça monte, donc c'est bon »",
-   "ROA, ROE et ROIC au-dessus de 10 %, Sales Q/Q et EPS Q/Q positifs, Short Float de 2 %"
+   "Les bandes de Bollinger haute et basse",
+   "Le volume et le RSI",
+   "Un support et une résistance",
+   "Deux moyennes mobiles : une rapide (9) et une lente (20)"
   ],
   "ans": 3,
-  "exp": "La bonne compagnie coche les critères du filtre :<br><ul><li>ROA / ROE / ROIC &gt; 10 %</li><li>Sales Q/Q <em>et</em> EPS Q/Q positifs en même temps</li><li>Short Float &lt; 5 %</li><li>(+ P/E &lt; 30, Quick Ratio &gt; 1, D/E &lt; 0,5, marge nette &gt; 0)</li></ul>Un seul bon ratio ne suffit pas : les critères se lisent ensemble."
+  "exp": "Ce sont <strong>deux moyennes mobiles</strong> de périodes différentes (ici EMA 9 et EMA 20).<br><ul><li>La <strong>rapide</strong> (9) colle de près au prix</li><li>La <strong>lente</strong> (20) est plus lisse et plus en retard</li><li>Quand la rapide croise la lente vers le haut, le momentum devient haussier ; vers le bas, baissier</li></ul>Des bandes de Bollinger seraient symétriques autour d'une moyenne et changeraient de largeur.",
+  "ch": {
+   "seed": 14,
+   "n": 70,
+   "warm": 30,
+   "regimes": [
+    0.003,
+    -0.002,
+    0.003
+   ],
+   "vol": 0.011,
+   "tf": "Journalier",
+   "main": [
+    "ema9",
+    "ema20"
+   ]
+  },
+  "hint": "Ce sont deux lignes de la même famille, calculées sur des périodes différentes : la plus courte colle au prix, la plus longue réagit plus lentement. Leurs croisements signalent un changement de direction."
  },
  {
-  "q": "Quel rôle joue le contexte macro-économique dans la checklist ?",
+  "q": "Quels sont les deux indicateurs affichés sur ce graphique ?",
   "opts": [
-   "Aucun rôle : seul le graphique compte",
-   "Il doit être en faveur du trade ou, au minimum, ne pas lui nuire",
-   "Il doit être parfaitement haussier sur tous les marchés, sinon on ne trade jamais",
-   "Il sert uniquement à choisir la taille de la compagnie"
+   "Une moyenne mobile et le MACD",
+   "Les bandes de Bollinger (sur le prix) et le RSI (en bas)",
+   "Le VWAP et le volume",
+   "Les bandes de Bollinger et le MACD"
   ],
   "ans": 1,
-  "exp": "Le macro est un <strong>filtre de contexte</strong> :<br><ul><li>Idéal : il soutient ton trade</li><li>Minimum : il ne lui nuit pas</li></ul>Un excellent setup contre un vent macro défavorable perd en probabilité de réussite. Pas besoin d'un macro parfait, juste qu'il ne joue pas contre toi."
+  "exp": "Deux indicateurs de familles différentes :<br><ul><li><strong>Sur le prix</strong> : les bandes de Bollinger (canal violet autour d'une MM 20 en pointillés) → volatilité</li><li><strong>En bas</strong> : le RSI (une ligne entre 0 et 100, repères 30 / 70) → momentum</li></ul>Astuce : commence toujours par séparer ce qui est <em>sur</em> le prix de ce qui est <em>dans un panneau</em>, puis regarde l'échelle du panneau.",
+  "ch": {
+   "seed": 6,
+   "n": 70,
+   "warm": 40,
+   "drift": 0.001,
+   "vol": 0.015,
+   "tf": "Journalier",
+   "main": [
+    "boll"
+   ],
+   "sub": "rsi"
+  },
+  "hint": "Deux indicateurs : sur le prix, une enveloppe qui s'élargit et se resserre avec la volatilité ; dans le panneau du bas, un oscillateur de 0 à 100 qui mesure la vitesse des mouvements, avec des repères à 30 et 70."
  },
  {
-  "q": "Une compagnie a d'excellents fondamentaux, mais son titre est latéral depuis 2 mois. Que dit la checklist ?",
+  "q": "Quels indicateurs sont affichés sur ce graphique de 5 minutes ?",
   "opts": [
-   "On entre quand même, les fondamentaux compensent le graphique",
-   "On entre à moitié position et on attend la tendance",
-   "Un critère manque (tendance de 6 mois), donc on attend et on ne trade pas",
-   "On ignore la tendance quand la compagnie est connue de tous"
-  ],
-  "ans": 2,
-  "exp": "Les fondamentaux ne remplacent pas le graphique.<br><ul><li>Un titre latéral n'a ni HH ni HL : la tendance claire de 6 mois n'est pas là</li><li>Il n'y a donc pas de flag à chercher</li></ul>La bonne action : mettre le titre en surveillance et attendre qu'une tendance se forme."
- },
- {
-  "q": "Un setup coche tout, sauf un critère (le retracement dépasse 50 %). Que fait-on ?",
-  "opts": [
-   "On passe : la checklist se respecte en entier, un critère manquant suffit à attendre",
-   "On entre quand même, 4 critères sur 5 c'est suffisant",
-   "On entre avec une plus petite position pour compenser",
-   "On modifie le critère pour que le setup passe"
+   "Le VWAP (sur le prix) et le volume (en bas)",
+   "Une moyenne mobile 20 et le RSI",
+   "Les bandes de Bollinger et le MACD",
+   "Le VWAP et le RSI"
   ],
   "ans": 0,
-  "exp": "Une checklist ne fonctionne que si elle est <strong>respectée en entier</strong>.<br><ul><li>Chaque critère protège contre un risque précis</li><li>« Presque bon » ouvre la porte à l'improvisation</li><li>Une autre occasion qui coche tout se présentera</li></ul>La discipline fait partie de la stratégie."
+  "exp": "Deux repères typiques d'une séance intraday :<br><ul><li><strong>VWAP</strong> : la ligne bleue épaisse qui part de l'ouverture</li><li><strong>Volume</strong> : les barres du bas, plus grosses à l'ouverture et à la fermeture (forme en « U »)</li></ul>Le volume explique le VWAP : c'est lui qui pondère le prix moyen. Les deux se lisent ensemble.",
+  "ch": {
+   "seed": 9,
+   "n": 78,
+   "intraday": true,
+   "drift": 0.0004,
+   "vol": 0.0035,
+   "tf": "5 minutes",
+   "main": [
+    "vwap"
+   ],
+   "sub": "volume"
+  },
+  "hint": "Deux indicateurs : sur le prix, une ligne qui part de l'ouverture et représente le prix moyen de la séance pondéré par les quantités échangées ; en bas, des barres qui comptent les actions échangées."
+ },
+ {
+  "q": "Quels indicateurs sont affichés ? (une ligne orange sur le prix, et un panneau avec deux lignes et un histogramme)",
+  "opts": [
+   "Les bandes de Bollinger et le RSI",
+   "Le VWAP et le volume",
+   "Deux moyennes mobiles et le volume",
+   "Une moyenne mobile (sur le prix) et le MACD (en bas)"
+  ],
+  "ans": 3,
+  "exp": "Deux indicateurs de tendance :<br><ul><li><strong>Sur le prix</strong> : une moyenne mobile (EMA 20) → direction de la tendance</li><li><strong>En bas</strong> : le MACD, avec ses deux lignes, son histogramme et sa ligne zéro → momentum</li></ul>Le RSI aurait une échelle de 0 à 100 avec des repères à 30 et 70 ; le volume serait fait de barres toutes positives.",
+  "ch": {
+   "seed": 18,
+   "n": 70,
+   "warm": 50,
+   "regimes": [
+    0.002,
+    0.003,
+    -0.002,
+    0.003
+   ],
+   "vol": 0.011,
+   "tf": "Journalier",
+   "main": [
+    "ema20"
+   ],
+   "ema20c": "#f0a500",
+   "sub": "macd"
+  },
+  "hint": "Deux indicateurs : sur le prix, une ligne lissée qui indique la direction de la tendance ; en bas, un indicateur à deux lignes et un histogramme autour de zéro, qui compare une moyenne rapide et une lente."
  }
 ];
 
@@ -231,7 +452,7 @@ function render() {
   const q = questions[current];
   const letters = ['A','B','C','D'];
   let html = '<div class="card"><div class="q-num">Question ' + (current+1) + '</div>';
-  html += '<div class="q-text">' + q.q + '</div>';
+  html += '<div class="q-text">' + q.q + '</div><div class="chart-wrap">' + chartSVG(q.ch) + '</div><button class="hint-btn" id="hint-btn" onclick="showHint()">💡 Indice</button><div class="hint" id="hint" style="display:none">' + q.hint + '</div>';
   html += '<div class="options">';
   q.opts.forEach((o, i) => {
     html += '<div class="opt" id="opt-'+i+'" onclick="choose('+i+')"><div class="opt-letter">'+letters[i]+'</div><div class="opt-text">'+o+'</div></div>';
@@ -256,13 +477,14 @@ function choose(i) {
   document.getElementById('next-btn').disabled = false;
 }
 
+function showHint(){document.getElementById('hint').style.display='block';document.getElementById('hint-btn').disabled=true}
 function next() { current++; render(); }
 
 function showResults() {
   document.getElementById('quiz-section').style.display = 'none';
   const pct = Math.round((score / questions.length) * 100);
   const cls = pct >= 80 ? 'score-green' : pct >= 60 ? 'score-orange' : 'score-red';
-  const msg = pct >= 80 ? 'Checklist maîtrisée !' : pct >= 60 ? 'Bonne base — quelques critères à revoir.' : 'Relis la fiche et réessaie.';
+  const msg = pct >= 80 ? 'Tu reconnais tes indicateurs !' : pct >= 60 ? 'Bonne base — quelques indicateurs à revoir.' : 'Revois les indicateurs et réessaie.';
   let reviewHtml = answered.map((a, i) =>
     '<div class="review-item ' + (a.ok ? 'ok' : 'ko') + '">' +
     '<div class="review-q">' + (i+1) + '. ' + a.q + '</div>' +
@@ -270,7 +492,7 @@ function showResults() {
   ).join('');
   document.getElementById('results-section').innerHTML =
     '<div class="results-card"><div class="score-circle ' + cls + '"><div class="score-num">' + score + ' / ' + questions.length + '</div><div class="score-label">' + pct + '%</div></div>' +
-    '<div class="result-title">' + msg + '</div><div class="result-sub">Quiz · Checklist Homerun · The Trading Floor</div></div>' +
+    '<div class="result-title">' + msg + '</div><div class="result-sub">Quiz · Indicateurs techniques · The Trading Floor</div></div>' +
     '<div class="review"><div class="review-title">Révision des réponses</div>' + reviewHtml + '</div>' +
     '<button class="btn-restart" onclick="restart()">↺ Recommencer le quiz</button>';
   document.getElementById('results-section').style.display = 'block';
